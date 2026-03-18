@@ -52,46 +52,81 @@ export function registerPages(program, globalOpts) {
     });
 
   pages.command('trash')
-    .description('Archive (trash) a page')
+    .description('Move a page to trash')
     .requiredOption('--id <pageId>', 'Page ID')
     .option('--dry-run', 'Show payload without calling API')
     .action(async (opts) => {
       try {
         if (opts.dryRun || globalOpts().dryRun) {
-          formatOutput({ dry_run: true, method: 'pages.update', page_id: opts.id, archived: true }, globalOpts().format);
+          formatOutput({ dry_run: true, method: 'pages.update', page_id: opts.id, in_trash: true }, globalOpts().format);
           return;
         }
         await rateLimit();
-        const page = await getClient().pages.update({ page_id: opts.id, archived: true });
+        const page = await getClient().pages.update({ page_id: opts.id, in_trash: true });
+        formatOutput(page, globalOpts().format);
+      } catch (e) { errorOut(e.message); }
+    });
+
+  pages.command('restore')
+    .description('Restore a page from trash')
+    .requiredOption('--id <pageId>', 'Page ID')
+    .option('--dry-run', 'Show payload without calling API')
+    .action(async (opts) => {
+      try {
+        if (opts.dryRun || globalOpts().dryRun) {
+          formatOutput({ dry_run: true, method: 'pages.update', page_id: opts.id, in_trash: false }, globalOpts().format);
+          return;
+        }
+        await rateLimit();
+        const page = await getClient().pages.update({ page_id: opts.id, in_trash: false });
         formatOutput(page, globalOpts().format);
       } catch (e) { errorOut(e.message); }
     });
 
   pages.command('move')
-    .description('Move a page to a new parent')
+    .description('Move a page to a new parent (dedicated endpoint)')
     .requiredOption('--id <pageId>', 'Page ID')
-    .requiredOption('--json <json>', 'JSON body: { new_parent: { page_id | database_id } }')
+    .requiredOption('--json <json>', 'JSON body: { new_parent: { type, page_id | data_source_id } }')
     .option('--dry-run', 'Show payload without calling API')
     .action(async (opts) => {
       try {
         const body = JSON.parse(opts.json);
         if (opts.dryRun || globalOpts().dryRun) {
-          formatOutput({ dry_run: true, method: 'pages.update', page_id: opts.id, parent: body.new_parent }, globalOpts().format);
+          formatOutput({ dry_run: true, method: 'POST /v1/pages/:id/move', page_id: opts.id, parent: body.new_parent }, globalOpts().format);
           return;
         }
         await rateLimit();
-        const page = await getClient().pages.update({ page_id: opts.id, parent: body.new_parent });
-        formatOutput(page, globalOpts().format);
+        const result = await getClient().request({
+          path: `pages/${opts.id}/move`,
+          method: 'post',
+          body: { parent: body.new_parent }
+        });
+        formatOutput(result, globalOpts().format);
       } catch (e) { errorOut(e.message); }
     });
 
   pages.command('get-markdown')
-    .description('Get page content as markdown')
+    .description('Get page content as markdown (native API endpoint)')
+    .requiredOption('--id <pageId>', 'Page ID')
+    .option('--include-transcript', 'Include meeting note transcripts')
+    .action(async (opts) => {
+      try {
+        await rateLimit();
+        const result = await getClient().request({
+          path: `pages/${opts.id}/markdown`,
+          method: 'get',
+          query: opts.includeTranscript ? { include_transcript: 'true' } : undefined
+        });
+        formatOutput(result, globalOpts().format);
+      } catch (e) { errorOut(e.message); }
+    });
+
+  pages.command('get-markdown-blocks')
+    .description('Get page content as markdown (legacy block-based conversion)')
     .requiredOption('--id <pageId>', 'Page ID')
     .action(async (opts) => {
       try {
         const notion = getClient();
-        // Fetch all children blocks
         let allBlocks = [];
         let cursor = undefined;
         let hasMore = true;
@@ -110,7 +145,29 @@ export function registerPages(program, globalOpts) {
     });
 
   pages.command('update-markdown')
-    .description('Replace page content with markdown')
+    .description('Update page markdown (native API endpoint)')
+    .requiredOption('--id <pageId>', 'Page ID')
+    .requiredOption('--json <json>', 'JSON body: { type, replace_content | update_content }')
+    .option('--dry-run', 'Show payload without calling API')
+    .action(async (opts) => {
+      try {
+        const body = JSON.parse(opts.json);
+        if (opts.dryRun || globalOpts().dryRun) {
+          formatOutput({ dry_run: true, method: 'PATCH /v1/pages/:id/markdown', page_id: opts.id, body }, globalOpts().format);
+          return;
+        }
+        await rateLimit();
+        const result = await getClient().request({
+          path: `pages/${opts.id}/markdown`,
+          method: 'patch',
+          body
+        });
+        formatOutput(result, globalOpts().format);
+      } catch (e) { errorOut(e.message); }
+    });
+
+  pages.command('update-markdown-blocks')
+    .description('Replace page content with markdown (legacy block-based)')
     .requiredOption('--id <pageId>', 'Page ID')
     .requiredOption('--json <json>', 'JSON body: { markdown: "..." }')
     .option('--dry-run', 'Show payload without calling API')
@@ -123,7 +180,6 @@ export function registerPages(program, globalOpts) {
           return;
         }
         const notion = getClient();
-        // Delete existing children first
         let cursor = undefined;
         let hasMore = true;
         while (hasMore) {
@@ -138,7 +194,6 @@ export function registerPages(program, globalOpts) {
           hasMore = resp.has_more;
           cursor = resp.next_cursor;
         }
-        // Append new blocks in chunks of 100
         for (let i = 0; i < blocks.length; i += 100) {
           await rateLimit();
           await notion.blocks.children.append({

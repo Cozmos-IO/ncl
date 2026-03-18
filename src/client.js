@@ -41,7 +41,7 @@ export function getClient() {
       console.error(JSON.stringify({ error: 'NOTION_API_KEY environment variable is required' }));
       process.exit(1);
     }
-    _client = new Client({ auth: key });
+    _client = new Client({ auth: key, notionVersion: '2026-03-11' });
   }
   return _client;
 }

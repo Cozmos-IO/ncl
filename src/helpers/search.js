@@ -11,7 +11,8 @@ export function registerSearchHelper(program, globalOpts) {
         const notion = getClient();
         const params = { query: opts.query, page_size: 100 };
         if (opts.type) {
-          params.filter = { property: 'object', value: opts.type };
+          const typeValue = opts.type === 'database' ? 'data_source' : opts.type;
+          params.filter = { property: 'object', value: typeValue };
         }
 
         let allResults = [];

@@ -22,9 +22,11 @@ List all databases accessible to the integration, with simplified output.
 ncl +list-dbs
 ```
 
-## Output
+## Flags
 
-Returns an array of databases with: `id`, `title`, `url`, `archived`, `last_edited`.
+| Flag | Required | Default | Description |
+|------|----------|---------|-------------|
+| `--format` | — | `json` | Output format: `json`, `table`, `yaml`, `csv` |
 
 ## Examples
 
@@ -32,16 +34,58 @@ Returns an array of databases with: `id`, `title`, `url`, `archived`, `last_edit
 # JSON output (default)
 ncl +list-dbs
 
-# Table output
+# Table output for quick scanning
 ncl +list-dbs --format table
+
+# Extract just database IDs and titles with jq
+ncl +list-dbs | jq '.databases[] | {id, title}'
+```
+
+## Expected Output
+
+```json
+{
+  "databases": [
+    {
+      "id": "2fca9fc2-6cb8-8121-...",
+      "title": "Brand Database",
+      "url": "https://www.notion.so/...",
+      "archived": false,
+      "last_edited": "2026-02-04T18:09:00.000Z"
+    }
+  ],
+  "count": 11
+}
 ```
 
 ## Tips
 
 - For raw Notion API output, use `ncl databases list` instead.
 - Only databases shared with the integration are returned.
+- Output includes `id`, `title`, `url`, `archived`, `last_edited` for each database.
+
+### Gotchas
+
+- Newly created databases may take a few seconds to appear (search is eventually consistent).
+- The count reflects only databases shared with the integration, not all workspace databases.
+
+## Recipes
+
+### List databases, pick one, query it
+
+```bash
+# 1. List all databases
+ncl +list-dbs
+
+# 2. Get schema of a specific database
+ncl databases get --id <db-id-from-step-1> | jq '.properties | keys'
+
+# 3. Query it
+ncl +query-db <db-id> --limit 5
+```
 
 ## See Also
 
 - [ncl-shared](../ncl-shared/SKILL.md) — Global flags and auth
 - [ncl-databases](../ncl-databases/SKILL.md) — Full database API access
+- [ncl-query-db](../ncl-query-db/SKILL.md) — Query a database

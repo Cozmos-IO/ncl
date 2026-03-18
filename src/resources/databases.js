@@ -96,7 +96,7 @@ export function registerDatabases(program, globalOpts) {
 
         const result = await paginate(
           (cursor) => notion.search({
-            filter: { property: 'object', value: 'database' },
+            filter: { property: 'object', value: 'data_source' },
             start_cursor: cursor,
             page_size: 100
           }),

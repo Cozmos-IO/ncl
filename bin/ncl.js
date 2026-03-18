@@ -7,6 +7,8 @@ import { registerBlocks } from '../src/resources/blocks.js';
 import { registerSearch } from '../src/resources/search.js';
 import { registerUsers } from '../src/resources/users.js';
 import { registerComments } from '../src/resources/comments.js';
+import { registerFileUploads } from '../src/resources/file-uploads.js';
+import { registerDataSources } from '../src/resources/data-sources.js';
 import { registerSearchHelper } from '../src/helpers/search.js';
 import { registerCreatePageHelper } from '../src/helpers/create-page.js';
 import { registerQueryDbHelper } from '../src/helpers/query-db.js';
@@ -35,6 +37,8 @@ registerBlocks(program, globalOpts);
 registerSearch(program, globalOpts);
 registerUsers(program, globalOpts);
 registerComments(program, globalOpts);
+registerFileUploads(program, globalOpts);
+registerDataSources(program, globalOpts);
 
 // Helper commands (+prefix)
 registerSearchHelper(program, globalOpts);

@@ -14,7 +14,7 @@ export function registerListDbsHelper(program, globalOpts) {
         while (hasMore) {
           await rateLimit();
           const resp = await notion.search({
-            filter: { property: 'object', value: 'database' },
+            filter: { property: 'object', value: 'data_source' },
             start_cursor: cursor,
             page_size: 100
           });

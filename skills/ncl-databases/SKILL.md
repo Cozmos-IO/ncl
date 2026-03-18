@@ -26,15 +26,17 @@ ncl databases query --id <DB_ID> [--filter '...'] [--sort '...'] [--page-all]
 ncl databases list [--page-all]
 ```
 
-## Methods
+## Flags
 
-| Method | Description |
-|--------|-------------|
-| `get` | Retrieve database schema by ID |
-| `create` | Create a new database |
-| `update` | Update database title or properties |
-| `query` | Query database rows with filter/sort |
-| `list` | List all workspace databases |
+| Flag | Required | Default | Description |
+|------|----------|---------|-------------|
+| `--id` | ✓ (get, update, query) | — | Database ID |
+| `--json` | ✓ (create, update) | — | JSON request body |
+| `--filter` | — (query) | — | Notion filter object (JSON) |
+| `--sort` | — (query) | — | Notion sorts array (JSON) |
+| `--page-all` | — | — | Auto-paginate (NDJSON output) |
+| `--format` | — | `json` | Output format: `json`, `table`, `yaml`, `csv` |
+| `--dry-run` | — | — | Preview without calling API |
 
 ## Examples
 
@@ -42,24 +44,71 @@ ncl databases list [--page-all]
 # List all databases
 ncl databases list
 
+# Get database schema
+ncl databases get --id abc123
+
 # Query with filter
 ncl databases query --id abc123 --filter '{"property":"Status","select":{"equals":"Active"}}'
 
-# Query with sort and pagination
+# Query with sort and full pagination
 ncl databases query --id abc123 --sort '[{"property":"Created","direction":"descending"}]' --page-all
 
-# Get database schema
-ncl databases get --id abc123
+# Query and extract page titles with jq
+ncl databases query --id abc123 | jq '.results[].properties.Name.title[0].plain_text'
+```
+
+## Expected Output
+
+`ncl databases query --id <db-id>` returns:
+
+```json
+{
+  "object": "list",
+  "results": [
+    {
+      "object": "page",
+      "id": "row-id-...",
+      "properties": {
+        "Name": { "title": [{ "plain_text": "Row Title" }] },
+        "Status": { "select": { "name": "Active" } }
+      }
+    }
+  ],
+  "has_more": false
+}
 ```
 
 ## Tips
 
-- Use `--page-all` for large databases to auto-paginate with NDJSON output.
-- The `list` command uses Notion search (searches only pages/databases the integration has access to).
 - Alias: `ncl db` works the same as `ncl databases`.
+- Use `--page-all` for large databases to auto-paginate with NDJSON output.
+- The `list` command uses Notion search — only databases shared with the integration are returned.
+- Get the schema first (`ncl databases get`) to see available property names for filters.
+
+### Gotchas
+
+- Property names in filters are **case-sensitive** and must match exactly.
+- In API v2026-03-11, the search filter value is `"data_source"`, not `"database"`. The CLI handles this internally.
+- `query` returns page objects (rows), not the database schema. Use `get` for the schema.
+- Empty filter returns all rows. Results are unordered without explicit `--sort`.
 
 > [!CAUTION]
-> `create` and `update` are **write** commands — confirm with user before executing.
+> `create` and `update` are **write** commands — use `--dry-run` to preview, then confirm with the user before executing.
+
+## Recipes
+
+### Get schema, build filter, query database
+
+```bash
+# 1. Find the database
+ncl +list-dbs
+
+# 2. Get the schema to see property names and types
+ncl databases get --id <db-id> | jq '.properties | keys'
+
+# 3. Query with a filter built from the schema
+ncl databases query --id <db-id> --filter '{"property":"Status","select":{"equals":"Active"}}' --sort '[{"property":"Date","direction":"descending"}]'
+```
 
 ## See Also
 
