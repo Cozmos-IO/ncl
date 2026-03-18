@@ -1,0 +1,17 @@
+{
+  "name": "ncl",
+  "version": "1.0.0",
+  "description": "Notion CLI for OpenClaw — structured access to the Notion API",
+  "type": "module",
+  "bin": {
+    "ncl": "./bin/ncl.js"
+  },
+  "dependencies": {
+    "@notionhq/client": "^2.2.15",
+    "commander": "^12.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
